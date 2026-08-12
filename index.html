@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Латиница → Кириллица</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body, #root { height: 100%; margin: 0; }
+  body { background: #14161c; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- React -->
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<!-- Babel, чтобы можно было писать JSX прямо в браузере, без сборки -->
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel" data-type="module">
+const { useState, useMemo, useRef } = React;
+
+// Карта замен: латиница/диакритика -> кириллица
+const MAP = {
+  A: "А", a: "а",
+  E: "Е",
+  e: "е",
+  i: "і",
+  y: "у",
+  n: "п",
+  p: "р",
+  o: "о",
+  I: "І",
+  r: "г",
+  "ę": "е",
+  "ą": "а",
+  "ł": "І",
+  "ó": "о",
+  "í": "і",
+  "á": "а",
+  "ý": "у",
+  "Á": "А",
+  l: "І",
+  B: "В",
+  "č": "с",
+  "é": "е",
+  "ć": "с",
+};
+
+function buildParts(text) {
+  const parts = [];
+  for (const ch of text) {
+    if (Object.prototype.hasOwnProperty.call(MAP, ch)) {
+      parts.push({ char: MAP[ch], replaced: true });
+    } else {
+      parts.push({ char: ch, replaced: false });
+    }
+  }
+  return parts;
+}
+
+function CyrillicSwap() {
+  const [input, setInput] = useState("");
+  const [copied, setCopied] = useState(false);
+  const timeoutRef = useRef(null);
+
+  const parts = useMemo(() => buildParts(input), [input]);
+  const outputText = useMemo(() => parts.map((p) => p.char).join(""), [parts]);
+  const replacedCount = useMemo(() => parts.filter((p) => p.replaced).length, [parts]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(outputText);
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = outputText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    setCopied(true);
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <div style={{
+      minHeight: "100vh", width: "100%", background: "#14161c", color: "#e7e9ee",
+      fontFamily: "'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace",
+      padding: "32px 20px", display: "flex", justifyContent: "center",
+    }}>
+      <div style={{ width: "100%", maxWidth: 860 }}>
+        <div style={{ marginBottom: 22 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+            <span style={{
+              width: 8, height: 8, borderRadius: "50%", background: "#5b8def",
+              boxShadow: "0 0 10px #5b8def", display: "inline-block",
+            }} />
+            <span style={{ fontSize: 11, letterSpacing: "0.18em", textTransform: "uppercase", color: "#7c8195" }}>
+              Символьная замена · A a e i y n p o I r ę ą ł ó í á ý Á l B č é ć
+            </span>
+          </div>
+          <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0, letterSpacing: "-0.01em" }}>
+            Латиница → Кириллица
+          </h1>
+        </div>
+
+        <div style={{ marginBottom: 20 }}>
+          <label style={{ display: "block", fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase", color: "#7c8195", marginBottom: 8 }}>
+            Исходный текст
+          </label>
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            spellCheck={false}
+            style={{
+              width: "100%", minHeight: 220, resize: "vertical", background: "#1b1e27",
+              border: "1px solid #2a2e3a", borderRadius: 10, padding: "14px 16px",
+              color: "#e7e9ee", fontSize: 14, lineHeight: 1.65, fontFamily: "inherit",
+              outline: "none", boxSizing: "border-box",
+            }}
+            onFocus={(e) => (e.target.style.borderColor = "#5b8def")}
+            onBlur={(e) => (e.target.style.borderColor = "#2a2e3a")}
+            placeholder="Вставьте текст на разных языках, построчно…"
+          />
+        </div>
+
+        <div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+            <label style={{ fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase", color: "#7c8195" }}>
+              Результат · {replacedCount} замен
+            </label>
+            <span style={{ fontSize: 11, color: copied ? "#5be08a" : "#7c8195", transition: "color 0.2s ease" }}>
+              {copied ? "Скопировано ✓" : "Нажмите, чтобы скопировать"}
+            </span>
+          </div>
+
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={handleCopy}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") handleCopy(); }}
+            style={{
+              width: "100%", minHeight: 220,
+              background: copied ? "#182219" : "#1b1e27",
+              border: `1px solid ${copied ? "#2d5a3a" : "#2a2e3a"}`,
+              borderRadius: 10, padding: "14px 16px", fontSize: 14, lineHeight: 1.65,
+              whiteSpace: "pre-wrap", wordBreak: "break-word", cursor: "pointer",
+              boxSizing: "border-box", transition: "background 0.2s ease, border-color 0.2s ease",
+            }}
+            title="Нажмите, чтобы скопировать результат"
+          >
+            {outputText.length === 0 ? (
+              <span style={{ color: "#4b4f5c" }}>Результат появится здесь…</span>
+            ) : (
+              parts.map((p, idx) => (
+                <span key={idx} style={{ color: p.replaced ? "#5b8def" : "#e7e9ee", fontWeight: p.replaced ? 600 : 400 }}>
+                  {p.char}
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div style={{ marginTop: 18, fontSize: 12, color: "#565a68" }}>
+          Синим выделены символы, заменённые на кириллицу. Клик по блоку результата копирует итоговый текст в буфер обмена.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<CyrillicSwap />);
+</script>
+</body>
+</html>
